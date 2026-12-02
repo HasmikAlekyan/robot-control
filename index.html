@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Arduino Bluetooth Վահանակ</title>
+    <style>
+        body {
+            background-color: #1e1e2f;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .connect-btn {
+            background-color: #2ec4b6;
+            color: #1e1e2f;
+            border: none;
+            padding: 12px 24px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        .status {
+            font-size: 14px;
+            color: #a0a0c0;
+            margin-bottom: 25px;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 85px);
+            grid-template-rows: repeat(3, 85px);
+            gap: 15px;
+            margin-bottom: 35px;
+        }
+
+        .btn {
+            background-color: #3a3a5c;
+            border: none;
+            border-radius: 18px;
+            color: white;
+            font-size: 32px;
+            cursor: pointer;
+            box-shadow: 0 6px #22223b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+
+        .btn:active {
+            background-color: #4cc9f0;
+            box-shadow: 0 2px #22223b;
+            transform: translateY(4px);
+        }
+
+        .up { grid-column: 2; grid-row: 1; }
+        .left { grid-column: 1; grid-row: 2; }
+        .right { grid-column: 3; grid-row: 2; }
+        .down { grid-column: 2; grid-row: 3; }
+
+        .slider-container {
+            width: 80%;
+            max-width: 300px;
+            text-align: center;
+        }
+
+        input[type=range] {
+            width: 100%;
+            height: 18px;
+            border-radius: 10px;
+            background: #3a3a5c;
+            outline: none;
+            accent-color: #4cc9f0;
+        }
+
+        .speed-val {
+            font-size: 20px;
+            margin-top: 10px;
+            font-weight: bold;
+            color: #4cc9f0;
+        }
+    </style>
+</head>
+<body>
+
+    <button class="connect-btn" onclick="connectBLE()">Միանալ Bluetooth-ին</button>
+    <div class="status" id="statusText">Միացված չէ</div>
+
+    <div class="controls">
+        <button class="btn up" onmousedown="sendCmd('F')" onmouseup="sendCmd('S')" ontouchstart="sendCmd('F')" ontouchend="sendCmd('S')">▲</button>
+        <button class="btn left" onmousedown="sendCmd('L')" onmouseup="sendCmd('S')" ontouchstart="sendCmd('L')" ontouchend="sendCmd('S')">◄</button>
+        <button class="btn right" onmousedown="sendCmd('R')" onmouseup="sendCmd('S')" ontouchstart="sendCmd('R')" ontouchend="sendCmd('S')">►</button>
+        <button class="btn down" onmousedown="sendCmd('B')" onmouseup="sendCmd('S')" ontouchstart="sendCmd('B')" ontouchend="sendCmd('S')">▼</button>
+    </div>
+
+    <div class="slider-container">
+        <input type="range" id="speedSlider" min="0" max="255" value="180" oninput="updateSpeed(this.value)">
+        <div class="speed-val">Արագություն: <span id="speedText">180</span></div>
+    </div>
+
+    <script>
+        let bleCharacteristic = null;
+        let currentSpeed = 180;
+
+        const SERVICE_UUID = "0000ffe0-0000-1000-8000-00805f9b34fb";
+        const CHAR_UUID = "0000ffe1-0000-1000-8000-00805f9b34fb";
+
+        async function connectBLE() {
+            try {
+                document.getElementById('statusText').innerText = "Փնտրում եմ...";
+                const device = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: [SERVICE_UUID]
+                });
+
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(SERVICE_UUID);
+                bleCharacteristic = await service.getCharacteristic(CHAR_UUID);
+
+                document.getElementById('statusText').innerText = "Միացված է՝ " + device.name;
+                document.getElementById('statusText').style.color = "#2ec4b6";
+            } catch (error) {
+                document.getElementById('statusText').innerText = "Սխալ՝ " + error.message;
+                document.getElementById('statusText').style.color = "#ff595e";
+            }
+        }
+
+        function updateSpeed(val) {
+            currentSpeed = val;
+            document.getElementById('speedText').innerText = val;
+        }
+
+        async function sendCmd(dir) {
+            if (!bleCharacteristic) return;
+            const encoder = new TextEncoder();
+            const data = encoder.encode(`${dir}:${currentSpeed}\n`);
+            try {
+                await bleCharacteristic.writeValueWithoutResponse(data);
+            } catch (e) {
+                console.log(e);
+            }
+        }
+    </script>
+
+</body>
+</html>
